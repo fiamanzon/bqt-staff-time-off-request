@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Staff Time-Off System</title>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f5f5f5;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .loading-screen {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: #007AFF;
+      display: flex; align-items: center; justify-content: center;
+      color: white;
+      font-size: 18px;
+      z-index: 9999;
+    }
+
+    .page { min-height: 100vh; padding-bottom: 60px; }
+
+    .header {
+      background: #007AFF;
+      color: white;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    .header-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 { font-size: 20px; font-weight: 600; }
+
+    .header p { font-size: 14px; opacity: 0.9; margin-top: 2px; }
+
+    .btn {
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .btn-primary { background: #007AFF; color: white; }
+    .btn-primary:active { background: #0051D5; }
+    .btn-success { background: #34C759; color: white; }
+    .btn-success:active { background: #2DA74A; }
+    .btn-danger { background: #FF3B30; color: white; }
+    .btn-danger:active { background: #D32F2F; }
+
+    .btn-logout {
+      background: rgba(255,255,255,0.2);
+      color: white;
+      padding: 8px 16px;
+      font-size: 14px;
+    }
+
+    .btn-full { width: 100%; padding: 16px; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .container-sm { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .login-container {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .form-group { margin-bottom: 20px; }
+
+    .label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      font-family: inherit;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: #007AFF;
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+    }
+
+    .textarea { resize: vertical; min-height: 80px; }
+
+    .tabs {
+      display: flex;
+      background: white;
+      border-bottom: 1px solid #ddd;
+      position: sticky;
+      top: 72px;
+      z-index: 99;
+      overflow-x: auto;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 16px;
+      text-align: center;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      font-size: 16px;
+      font-weight: 500;
+      color: #666;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab-active { color: #007AFF; border-bottom-color: #007AFF; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .badge-pending { background: #FFF3CD; color: #856404; }
+    .badge-approved { background: #D4EDDA; color: #155724; }
+    .badge-denied { background: #F8D7DA; color: #721C24; }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .alert-error { background: #F8D7DA; color: #721C24; border: 1px solid #F5C6CB; }
+    .alert-success { background: #D4EDDA; color: #155724; border: 1px solid #C3E6CB; }
+    .alert-info { background: #D1ECF1; color: #0C5460; border: 1px solid #BEE5EB; }
+
+    .request-card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .request-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .request-title { font-size: 16px; font-weight: 600; color: #333; margin-bottom: 4px; }
+    .request-date { font-size: 14px; color: #666; }
+
+    .request-info {
+      background: #F8F9FA;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .request-meta { font-size: 12px; color: #888; margin-top: 12px; }
+
+    .button-group { display: flex; gap: 8px; margin-top: 12px; }
+    .button-group button { flex: 1; }
+
+    .text-center { text-align: center; }
+    .text-gray { color: #666; }
+    .text-sm { font-size: 14px; }
+    .text-xs { font-size: 12px; }
+
+    .empty-state { padding: 60px 20px; text-align: center; }
+    .empty-state p { color: #999; margin-bottom: 20px; }
+
+    h2 { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #333; }
+
+    /* ===== Calendar UI ===== */
+    .calendar-wrap { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .cal-header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+    .cal-title { font-weight:600; font-size:16px; color:#333; }
+    .cal-nav { display:flex; gap:8px; }
+    .cal-grid { display:grid; grid-template-columns: repeat(7, 1fr); gap:8px; }
+    .cal-dow { font-size:12px; color:#666; text-align:center; padding:6px 0; }
+    .cal-cell { background:#F8F9FA; border-radius:10px; padding:10px; min-height:84px; cursor:pointer; border:1px solid #eee; }
+    .cal-cell:active { transform: scale(0.99); }
+    .cal-cell.outside { opacity:0.45; }
+    .cal-daynum { font-size:12px; color:#666; margin-bottom:6px; }
+    .cal-chip { display:inline-block; font-size:12px; padding:3px 8px; border-radius:999px; background:#D1ECF1; color:#0C5460; margin-bottom:6px; }
+    .cal-items { display:flex; flex-direction:column; gap:6px; }
+    .cal-item { background:white; border-radius:8px; padding:8px; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+    .cal-item .name { font-weight:600; font-size:13px; color:#333; }
+    .cal-item .type { font-size:12px; color:#666; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.35); display:flex; align-items:flex-end; justify-content:center; z-index:10000; }
+    .modal { width:100%; max-width:520px; background:white; border-radius:16px 16px 0 0; padding:16px; max-height:75vh; overflow:auto; }
+    .modal h3 { margin:0 0 10px 0; font-size:16px; }
+  </style>
+</head>
+
+<body>
+  <div id="loading" class="loading-screen"><div>Loading...</div></div>
+  <div id="app"></div>
+
+  <script>
+    // ====================================
+    // FIREBASE CONFIGURATION
+    // ====================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyD9Hbj6y4QnQBsuRwSKiGR4ozltHj03OcM",
+      authDomain: "bqt-staff-time-off-request.firebaseapp.com",
+      projectId: "bqt-staff-time-off-request",
+      storageBucket: "bqt-staff-time-off-request.firebasestorage.app",
+      messagingSenderId: "288225089354",
+      appId: "1:288225089354:web:d81852b6e8efe5ad2253b3"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Secondary app for admin-only user creation (won't log out primary session)
+    const secondaryApp = firebase.initializeApp(firebaseConfig, "Secondary");
+    const secondaryAuth = secondaryApp.auth();
+
+    // ====================================
+    // STATE
+    // ====================================
+    let currentUser = null;
+    let currentView = 'history';     // staff view: 'history' | 'new'
+    let filterStatus = 'pending';    // admin request filter: pending|approved|denied|all
+    let adminView = 'requests';      // admin view: requests|calendar|users
+    let calendarCursor = new Date(); // month being viewed
+    window.__calByDay = {};
+
+    // ====================================
+    // BUSINESS LOGIC
+    // ====================================
+    const BusinessRules = {
+      MINIMUM_ADVANCE_DAYS: 3,
+
+      validateSubmissionDate: (startDate) => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        const diffDays = Math.ceil((start - today) / (1000 * 60 * 60 * 24));
+
+        if (diffDays < BusinessRules.MINIMUM_ADVANCE_DAYS) {
+          return {
+            valid: false,
+            message: `Requests must be submitted at least ${BusinessRules.MINIMUM_ADVANCE_DAYS} days before start date. Your request is ${diffDays} day(s) in advance.`
+          };
+        }
+        return { valid: true };
+      }
+    };
+
+    function formatDate(dateStr) {
+      return new Date(dateStr).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'short', day: 'numeric'
+      });
+    }
+
+    function getMinStartDate() {
+      const today = new Date();
+      today.setDate(today.getDate() + BusinessRules.MINIMUM_ADVANCE_DAYS);
+      return today.toISOString().split('T')[0];
+    }
+
+    // ====================================
+    // AUTHENTICATION FUNCTIONS
+    // ====================================
+    async function handleLogin(e) {
+      e.preventDefault();
+
+      const username = document.getElementById('username').value.toLowerCase().trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        const email = `${username}@shangri-la.internal`;
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (error) {
+        document.getElementById('login-error').innerHTML =
+          '<div class="alert alert-error">Invalid username or password</div>';
+      }
+    }
+
+    function handleLogout() {
+      auth.signOut();
+    }
+
+    // ====================================
+    // DATABASE FUNCTIONS
+    // ====================================
+    async function createUserInFirestore(uid, userData) {
+      await db.collection('users').doc(uid).set({
+        username: userData.username,
+        name: userData.name,
+        role: userData.role,
+        department: 'Banquet Operations',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+
+    async function submitRequest(data) {
+      const validation = BusinessRules.validateSubmissionDate(data.startDate);
+      if (!validation.valid) throw new Error(validation.message);
+
+      await db.collection('requests').add({
+        staffId: currentUser.uid,
+        staffName: currentUser.name,
+        startDate: data.startDate,
+        endDate: data.endDate || data.startDate,
+        leaveType: data.leaveType,
+        notes: data.notes || '',
+        status: 'pending',
+        submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        reviewedAt: null,
+        reviewedBy: null,
+        reviewerName: null
+      });
+    }
+
+    async function approveRequest(requestId) {
+      await db.collection('requests').doc(requestId).update({
+        status: 'approved',
+        reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        reviewedBy: currentUser.uid,
+        reviewerName: currentUser.name
+      });
+    }
+
+    async function denyRequest(requestId) {
+      await db.collection('requests').doc(requestId).update({
+        status: 'denied',
+        reviewedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        reviewedBy: currentUser.uid,
+        reviewerName: currentUser.name
+      });
+    }
+
+    // Admin creates a user WITHOUT logging out the admin (secondary auth instance)
+    async function addUser(userData) {
+      if (!currentUser || currentUser.role !== 'admin') throw new Error("Unauthorized");
+
+      const email = `${userData.username.toLowerCase().trim()}@shangri-la.internal`;
+      const cred = await secondaryAuth.createUserWithEmailAndPassword(email, userData.password);
+
+      await createUserInFirestore(cred.user.uid, {
+        username: userData.username.toLowerCase().trim(),
+        name: userData.name.trim(),
+        role: userData.role
+      });
+
+      await secondaryAuth.signOut();
+    }
+
+    // ====================================
+    // CALENDAR HELPERS (Admin)
+    // ====================================
+    function setAdminView(view) {
+      adminView = view;
+      renderAdminDashboard();
+    }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function ymd(d) { return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+    function monthLabel(d) { return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); }
+    function monthRange(d) {
+      const start = new Date(d.getFullYear(), d.getMonth(), 1);
+      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+      return { start, end };
+    }
+
+    async function fetchApprovedForMonth(cursorDate) {
+      const { start, end } = monthRange(cursorDate);
+      const monthStart = ymd(start);
+      const monthEnd = ymd(end);
+
+      // Needs composite index: (status ASC, startDate ASC)
+      const snap = await db.collection('requests')
+        .where('status', '==', 'approved')
+        .where('startDate', '<=', monthEnd)
+        .orderBy('startDate', 'asc')
+        .get();
+
+      const all = [];
+      snap.forEach(doc => {
+        const r = doc.data();
+        const endDate = r.endDate || r.startDate;
+        // overlap: endDate >= monthStart
+        if (endDate >= monthStart) all.push({ id: doc.id, ...r });
+      });
+      return all;
+    }
+
+    function eachDayBetween(startYMD, endYMD) {
+      const days = [];
+      const s = new Date(startYMD + "T00:00:00");
+      const e = new Date(endYMD + "T00:00:00");
+      for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+        days.push(ymd(d));
+      }
+      return days;
+    }
+
+    function buildEventsByDay(requests) {
+      const map = {};
+      for (const r of requests) {
+        const s = r.startDate;
+        const e = r.endDate || r.startDate;
+        for (const day of eachDayBetween(s, e)) {
+          if (!map[day]) map[day] = [];
+          map[day].push(r);
+        }
+      }
+      return map;
+    }
+
+    function openDayModal(dayYMD, items) {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.onclick = () => backdrop.remove();
+
+      const modal = document.createElement('div');
+      modal.className = 'modal';
+      modal.onclick = (e) => e.stopPropagation();
+
+      const pretty = new Date(dayYMD + "T00:00:00").toLocaleDateString('en-US', {
+        weekday: 'long', month: 'short', day: 'numeric', year: 'numeric'
+      });
+
+      modal.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h3>${pretty}</h3>
+          <button class="btn btn-logout" style="background:#eee; color:#333;" onclick="document.querySelector('.modal-backdrop')?.remove()">Close</button>
+        </div>
+        <div style="margin-top:10px;">
+          ${(!items || items.length === 0) ? `<div class="alert alert-info">No approved requests.</div>` : `
+            ${items.map(r => `
+              <div class="request-card">
+                <div class="request-header">
+                  <div>
+                    <div class="request-title">${r.staffName}</div>
+                    <div class="request-date">${r.leaveType.charAt(0).toUpperCase() + r.leaveType.slice(1)} Leave</div>
+                  </div>
+                  <span class="badge badge-approved">Approved</span>
+                </div>
+                <div class="request-info">
+                  <div class="text-sm"><strong>Dates:</strong> ${formatDate(r.startDate)}${(r.endDate && r.endDate !== r.startDate) ? ' - ' + formatDate(r.endDate) : ''}</div>
+                  ${r.notes ? `<div class="text-sm" style="margin-top: 4px;"><strong>Notes:</strong> ${r.notes}</div>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          `}
+        </div>
+      `;
+
+      backdrop.appendChild(modal);
+      document.body.appendChild(backdrop);
+    }
+
+    async function renderAdminCalendar() {
+      const contentDiv = document.getElementById('admin-content');
+      contentDiv.innerHTML = `<div class="card">Loading calendar...</div>`;
+
+      const approved = await fetchApprovedForMonth(calendarCursor);
+      const byDay = buildEventsByDay(approved);
+      window.__calByDay = byDay;
+
+      const { start, end } = monthRange(calendarCursor);
+
+      // 6-row grid starting on Sunday
+      const firstDow = new Date(start.getFullYear(), start.getMonth(), 1).getDay(); // 0=Sun
+      const gridStart = new Date(start);
+      gridStart.setDate(gridStart.getDate() - firstDow);
+
+      const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      const monthStartYMD = ymd(start);
+      const monthEndYMD = ymd(end);
+
+      let html2 = `
+        <div class="calendar-wrap">
+          <div class="cal-header">
+            <div class="cal-title">${monthLabel(calendarCursor)}</div>
+            <div class="cal-nav">
+              <button class="btn btn-primary" style="padding:10px 12px;" onclick="shiftMonth(-1)">‹</button>
+              <button class="btn btn-primary" style="padding:10px 12px;" onclick="goToThisMonth()">Today</button>
+              <button class="btn btn-primary" style="padding:10px 12px;" onclick="shiftMonth(1)">›</button>
+            </div>
+          </div>
+          <div class="cal-grid">
+            ${dows.map(d => `<div class="cal-dow">${d}</div>`).join('')}
+      `;
+
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(gridStart);
+        d.setDate(gridStart.getDate() + i);
+        const day = ymd(d);
+        const outside = (day < monthStartYMD || day > monthEndYMD);
+        const items = byDay[day] || [];
+        const chip = items.length ? `<div class="cal-chip">${items.length} approved</div>` : ``;
+
+        html2 += `
+          <div class="cal-cell ${outside ? 'outside' : ''}" onclick="openDayModal('${day}', window.__calByDay['${day}'] || [])">
+            <div class="cal-daynum">${d.getDate()}</div>
+            ${chip}
+            <div class="cal-items">
+              ${items.slice(0,2).map(r => `
+                <div class="cal-item">
+                  <div class="name">${r.staffName}</div>
+                  <div class="type">${r.leaveType}</div>
+                </div>
+              `).join('')}
+              ${items.length > 2 ? `<div class="text-xs text-gray">+${items.length - 2} more</div>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      html2 += `</div></div>`;
+      contentDiv.innerHTML = html2;
+    }
+
+    function shiftMonth(delta) {
+      calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + delta, 1);
+      renderAdminDashboard();
+    }
+
+    function goToThisMonth() {
+      const now = new Date();
+      calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+      renderAdminDashboard();
+    }
+
+    // ====================================
+    // RENDER FUNCTIONS
+    // ====================================
+    function renderLogin() {
+      return `
+        <div class="login-container">
+          <div class="container-sm">
+            <div class="card">
+              <h1 style="text-align: center; margin-bottom: 24px;">Staff Time-Off System</h1>
+              <div id="login-error"></div>
+
+              <form id="login-form">
+                <div class="form-group">
+                  <label class="label">Username</label>
+                  <input type="text" id="username" class="input" required autocomplete="username" autocapitalize="none">
+                </div>
+
+                <div class="form-group">
+                  <label class="label">Password</label>
+                  <input type="password" id="password" class="input" required autocomplete="current-password">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">Login</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+
+      if (!currentUser) {
+        app.innerHTML = renderLogin();
+        attachEventListeners();
+      } else if (currentUser.role === 'admin') {
+        renderAdminDashboard();
+      } else {
+        renderStaffDashboard();
+      }
+    }
+
+    function renderStaffDashboard() {
+      const app = document.getElementById('app');
+      app.innerHTML = `
+        <div class="page">
+          <div class="header">
+            <div class="header-content">
+              <div>
+                <h1>${currentUser.name}</h1>
+              </div>
+              <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+          </div>
+
+          <div class="tabs">
+            <button class="tab ${currentView === 'history' ? 'tab-active' : ''}" onclick="switchView('history')">My Requests</button>
+            <button class="tab ${currentView === 'new' ? 'tab-active' : ''}" onclick="switchView('new')">New Request</button>
+          </div>
+
+          <div class="container">
+            <div id="staff-content">Loading...</div>
+          </div>
+        </div>
+      `;
+
+      if (currentView === 'new') renderNewRequestForm();
+      else loadMyRequests();
+    }
+
+    function renderNewRequestForm() {
+      document.getElementById('staff-content').innerHTML = `
+        <div class="card">
+          <h2>Submit Time-Off Request</h2>
+
+          <div class="alert alert-info">
+            <strong>Note:</strong> Requests must be submitted at least 3 calendar days before your start date.
+          </div>
+
+          <div id="form-message"></div>
+
+          <form id="request-form">
+            <div class="form-group">
+              <label class="label">Start Date *</label>
+              <input type="date" id="startDate" class="input" min="${getMinStartDate()}" required>
+              <div class="text-xs text-gray" style="margin-top: 4px;">Earliest: ${formatDate(getMinStartDate())}</div>
+            </div>
+
+            <div class="form-group">
+              <label class="label">End Date (optional)</label>
+              <input type="date" id="endDate" class="input" min="${getMinStartDate()}">
+            </div>
+
+            <div class="form-group">
+              <label class="label">Leave Type *</label>
+              <select id="leaveType" class="select" required>
+                <option value="vacation">Vacation Leave</option>
+                <option value="sick">Sick Leave</option>
+                <option value="personal">Personal Leave</option>
+                <option value="emergency">Emergency Leave</option>
+                <option value="bereavement">Bereavement Leave</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="label">Notes (optional)</label>
+              <textarea id="notes" class="textarea" placeholder="Add any additional information..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Submit Request</button>
+          </form>
+        </div>
+      `;
+
+      document.getElementById('request-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        const leaveType = document.getElementById('leaveType').value;
+        const notes = document.getElementById('notes').value;
+
+        try {
+          await submitRequest({ startDate, endDate, leaveType, notes });
+          document.getElementById('form-message').innerHTML = '<div class="alert alert-success">Request submitted successfully!</div>';
+          setTimeout(() => { currentView = 'history'; renderStaffDashboard(); }, 1200);
+        } catch (err) {
+          document.getElementById('form-message').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+        }
+      });
+    }
+
+    async function loadMyRequests() {
+      const contentDiv = document.getElementById('staff-content');
+
+      try {
+        const snapshot = await db.collection('requests')
+          .where('staffId', '==', currentUser.uid)
+          .orderBy('submittedAt', 'desc')
+          .get();
+
+        if (snapshot.empty) {
+          contentDiv.innerHTML = `
+            <div class="card empty-state">
+              <p>No requests yet</p>
+              <button class="btn btn-primary" onclick="switchView('new')">Submit your first request</button>
+            </div>
+          `;
+          return;
+        }
+
+        let html3 = '<h2>My Request History</h2>';
+        snapshot.forEach(doc => {
+          const req = doc.data();
+          const statusClass = `badge-${req.status}`;
+          html3 += `
+            <div class="request-card">
+              <div class="request-header">
+                <div>
+                  <div class="request-title">${req.leaveType.charAt(0).toUpperCase() + req.leaveType.slice(1)} Leave</div>
+                  <div class="request-date">${formatDate(req.startDate)}${req.endDate !== req.startDate ? ' - ' + formatDate(req.endDate) : ''}</div>
+                </div>
+                <span class="badge ${statusClass}">${req.status.charAt(0).toUpperCase() + req.status.slice(1)}</span>
+              </div>
+              ${req.notes ? `<div class="text-sm text-gray" style="margin-bottom: 8px;">${req.notes}</div>` : ''}
+              <div class="request-meta">
+                <div>Submitted: ${req.submittedAt ? new Date(req.submittedAt.toDate()).toLocaleString() : 'Just now'}</div>
+                ${req.reviewedAt ? `<div>Reviewed by ${req.reviewerName} on ${new Date(req.reviewedAt.toDate()).toLocaleString()}</div>` : ''}
+              </div>
+            </div>
+          `;
+        });
+
+        contentDiv.innerHTML = html3;
+      } catch (error) {
+        contentDiv.innerHTML = `<div class="alert alert-error">Error loading requests: ${error.message}</div>`;
+      }
+    }
+
+    // ==========================
+    // ADMIN UI
+    // ==========================
+    function renderAdminDashboard() {
+      const app = document.getElementById('app');
+
+      app.innerHTML = `
+        <div class="page">
+          <div class="header">
+            <div class="header-content">
+              <div>
+                <h1>${currentUser.name}</h1>
+                <p>Admin Dashboard</p>
+              </div>
+              <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+            </div>
+          </div>
+
+          <div class="tabs">
+            <button class="tab ${adminView === 'requests' ? 'tab-active' : ''}" onclick="setAdminView('requests')">Requests</button>
+            <button class="tab ${adminView === 'calendar' ? 'tab-active' : ''}" onclick="setAdminView('calendar')">Calendar</button>
+            <button class="tab ${adminView === 'users' ? 'tab-active' : ''}" onclick="setAdminView('users')">Users</button>
+          </div>
+
+          <div class="container">
+            <div id="admin-message"></div>
+            <div id="admin-content">Loading...</div>
+          </div>
+        </div>
+      `;
+
+      if (adminView === 'calendar') {
+        renderAdminCalendar().catch(err => {
+          document.getElementById('admin-content').innerHTML = `<div class="alert alert-error">Calendar error: ${err.message}</div>`;
+        });
+      } else if (adminView === 'users') {
+        renderAdminUsers();
+      } else {
+        renderAdminRequestsShell();
+      }
+    }
+
+    function renderAdminRequestsShell() {
+      const contentDiv = document.getElementById('admin-content');
+
+      contentDiv.innerHTML = `
+        <div class="card" style="padding:0; overflow:hidden;">
+          <div class="tabs" style="position:static; top:auto; border-bottom:none;">
+            <button class="tab ${filterStatus === 'pending' ? 'tab-active' : ''}" onclick="setFilter('pending')">
+              Pending <span id="pending-count"></span>
+            </button>
+            <button class="tab ${filterStatus === 'approved' ? 'tab-active' : ''}" onclick="setFilter('approved')">Approved</button>
+            <button class="tab ${filterStatus === 'denied' ? 'tab-active' : ''}" onclick="setFilter('denied')">Denied</button>
+            <button class="tab ${filterStatus === 'all' ? 'tab-active' : ''}" onclick="setFilter('all')">All</button>
+          </div>
+        </div>
+        <div id="admin-requests-list">Loading...</div>
+      `;
+
+      loadAdminRequests();
+    }
+
+    async function loadAdminRequests() {
+      const listDiv = document.getElementById('admin-requests-list');
+      if (!listDiv) return;
+
+      try {
+        let query = db.collection('requests');
+        if (filterStatus !== 'all') query = query.where('status', '==', filterStatus);
+
+        const snapshot = await query.orderBy('submittedAt', 'desc').get();
+
+        // Update pending count
+        const pendingSnapshot = await db.collection('requests').where('status', '==', 'pending').get();
+        const pendingCount = pendingSnapshot.size;
+        const countEl = document.getElementById('pending-count');
+        if (countEl) countEl.textContent = pendingCount > 0 ? `(${pendingCount})` : '';
+
+        if (snapshot.empty) {
+          listDiv.innerHTML = `<div class="card empty-state"><p>No ${filterStatus !== 'all' ? filterStatus : ''} requests</p></div>`;
+          return;
+        }
+
+        let html4 = '';
+        snapshot.forEach(doc => {
+          const req = doc.data();
+          const statusClass = `badge-${req.status}`;
+          html4 += `
+            <div class="request-card">
+              <div class="request-header">
+                <div>
+                  <div class="request-title">${req.staffName}</div>
+                  <div class="request-date">${req.leaveType.charAt(0).toUpperCase() + req.leaveType.slice(1)} Leave</div>
+                </div>
+                <span class="badge ${statusClass}">${req.status.charAt(0).toUpperCase() + req.status.slice(1)}</span>
+              </div>
+
+              <div class="request-info">
+                <div class="text-sm"><strong>Dates:</strong> ${formatDate(req.startDate)}${req.endDate !== req.startDate ? ' - ' + formatDate(req.endDate) : ''}</div>
+                ${req.notes ? `<div class="text-sm" style="margin-top: 4px;"><strong>Notes:</strong> ${req.notes}</div>` : ''}
+              </div>
+
+              <div class="request-meta">
+                <div>Submitted: ${req.submittedAt ? new Date(req.submittedAt.toDate()).toLocaleString() : 'Just now'}</div>
+                ${req.reviewedAt ? `<div>Reviewed by ${req.reviewerName} on ${new Date(req.reviewedAt.toDate()).toLocaleString()}</div>` : ''}
+              </div>
+
+              ${req.status === 'pending' ? `
+                <div class="button-group">
+                  <button class="btn btn-success" onclick="handleApprove('${doc.id}')">Approve</button>
+                  <button class="btn btn-danger" onclick="handleDeny('${doc.id}')">Deny</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        });
+
+        listDiv.innerHTML = html4;
+      } catch (error) {
+        listDiv.innerHTML = `<div class="alert alert-error">Error loading requests: ${error.message}</div>`;
+      }
+    }
+
+    function setFilter(status) {
+      filterStatus = status;
+      renderAdminDashboard();
+    }
+
+    async function handleApprove(requestId) {
+      try {
+        await approveRequest(requestId);
+        document.getElementById('admin-message').innerHTML = '<div class="alert alert-success">Request approved!</div>';
+        setTimeout(() => { document.getElementById('admin-message').innerHTML = ''; loadAdminRequests(); }, 1200);
+      } catch (error) { alert('Error: ' + error.message); }
+    }
+
+    async function handleDeny(requestId) {
+      try {
+        await denyRequest(requestId);
+        document.getElementById('admin-message').innerHTML = '<div class="alert alert-success">Request denied</div>';
+        setTimeout(() => { document.getElementById('admin-message').innerHTML = ''; loadAdminRequests(); }, 1200);
+      } catch (error) { alert('Error: ' + error.message); }
+    }
+
+    // ==========================
+    // ADMIN USERS VIEW
+    // ==========================
+    function renderAdminUsers() {
+      const contentDiv = document.getElementById('admin-content');
+
+      contentDiv.innerHTML = `
+        <div class="card">
+          <h2>Add Staff User</h2>
+          <div id="user-msg"></div>
+
+          <form id="add-user-form">
+            <div class="form-group">
+              <label class="label">Username *</label>
+              <input class="input" id="new-username" placeholder="e.g. jdoe" required autocapitalize="none" />
+              <div class="text-xs text-gray" style="margin-top:4px;">Will become: username@shangri-la.internal</div>
+            </div>
+
+            <div class="form-group">
+              <label class="label">Full Name *</label>
+              <input class="input" id="new-name" required />
+            </div>
+
+            <div class="form-group">
+              <label class="label">Role *</label>
+              <select class="select" id="new-role" required>
+                <option value="staff">Staff</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="label">Temporary Password *</label>
+              <input class="input" id="new-pass" type="password" minlength="6" required />
+              <div class="text-xs text-gray" style="margin-top:4px;">Give this to the staff user; they can change it later.</div>
+            </div>
+
+            <button class="btn btn-primary btn-full" type="submit">Create User</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Existing Users</h2>
+          <div id="users-list">Loading...</div>
+        </div>
+      `;
+
+      document.getElementById('add-user-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const userData = {
+          username: document.getElementById('new-username').value,
+          name: document.getElementById('new-name').value,
+          role: document.getElementById('new-role').value,
+          password: document.getElementById('new-pass').value,
+        };
+
+        try {
+          await addUser(userData);
+          document.getElementById('user-msg').innerHTML = `<div class="alert alert-success">User created!</div>`;
+          e.target.reset();
+          loadUsersList();
+        } catch (err) {
+          document.getElementById('user-msg').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+        }
+      });
+
+      loadUsersList();
+    }
+
+    async function loadUsersList() {
+      const el = document.getElementById('users-list');
+      try {
+        const snap = await db.collection('users').orderBy('createdAt', 'desc').get();
+        if (snap.empty) { el.innerHTML = `<div class="text-sm text-gray">No users found.</div>`; return; }
+
+        let html5 = '';
+        snap.forEach(doc => {
+          const u = doc.data();
+          html5 += `
+            <div class="request-card">
+              <div class="request-header">
+                <div>
+                  <div class="request-title">${u.name || u.username}</div>
+                  <div class="request-date">${u.username}@shangri-la.internal</div>
+                </div>
+                <span class="badge ${u.role === 'admin' ? 'badge-approved' : 'badge-pending'}">${u.role}</span>
+              </div>
+              <div class="request-meta">Dept: ${u.department || '-'} • Created: ${u.createdAt ? new Date(u.createdAt.toDate()).toLocaleString() : '-'}</div>
+            </div>
+          `;
+        });
+
+        el.innerHTML = html5;
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">Failed to load users: ${err.message}</div>`;
+      }
+    }
+
+    // ====================================
+    // NAV HELPERS
+    // ====================================
+    function switchView(view) { currentView = view; renderStaffDashboard(); }
+
+    function attachEventListeners() {
+      const loginForm = document.getElementById('login-form');
+      if (loginForm) loginForm.addEventListener('submit', handleLogin);
+    }
+
+    // ====================================
+    // AUTH STATE LISTENER
+    // ====================================
+    auth.onAuthStateChanged(async (user) => {
+      document.getElementById('loading').style.display = 'none';
+
+      if (user) {
+        const userDoc = await db.collection('users').doc(user.uid).get();
+        if (userDoc.exists) {
+          currentUser = { uid: user.uid, ...userDoc.data() };
+          render();
+        } else {
+          auth.signOut();
+        }
+      } else {
+        currentUser = null;
+        render();
+      }
+    });
+  </script>
+</body>
+</html>
